@@ -14,6 +14,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,7 +29,7 @@ public class MainActivity extends Activity {
     private final int bg = Color.rgb(13, 17, 25);
     private final int panel = Color.rgb(25, 32, 44);
     private final int accent = Color.rgb(87, 155, 255);
-    private LinearLayout appList;
+    private GridLayout appGrid;
     private EditText search;
     private final List<ResolveInfo> apps = new ArrayList<>();
 
@@ -59,21 +61,17 @@ public class MainActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(20, 26, 20, 16);
+        root.setPadding(22, 20, 22, 14);
         root.setBackgroundColor(bg);
 
         TextView brand = label("MY DESKTOP", 13, accent, true);
         brand.setLetterSpacing(.16f);
         root.addView(brand);
 
-        TextView title = label("Your workspace", 29, Color.WHITE, true);
+        TextView title = label("Desktop", 28, Color.WHITE, true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
-        tp.topMargin = 8;
+        tp.topMargin = 5;
         root.addView(title, tp);
-        TextView subtitle = label("A simple desktop-style home for your apps", 13, 0xff9aa8bc, false);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = 5;
-        root.addView(subtitle, sp);
 
         search = new EditText(this);
         search.setSingleLine(true);
@@ -82,27 +80,25 @@ public class MainActivity extends Activity {
         search.setHint("Search apps");
         search.setTextSize(15);
         search.setPadding(16, 4, 16, 4);
-        search.setBackground(shape(panel, 18));
-        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, 52);
-        ep.topMargin = 24;
+        search.setBackground(shape(panel, 16));
+        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, 48);
+        ep.topMargin = 14;
+        ep.bottomMargin = 14;
         root.addView(search, ep);
 
-        TextView heading = label("INSTALLED APPS", 12, 0xff9aa8bc, true);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = 24;
-        hp.bottomMargin = 10;
-        root.addView(heading, hp);
-
         ScrollView scroll = new ScrollView(this);
-        appList = new LinearLayout(this);
-        appList.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(appList);
+        scroll.setFillViewport(true);
+        appGrid = new GridLayout(this);
+        appGrid.setColumnCount(4);
+        appGrid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
+        appGrid.setUseDefaultMargins(false);
+        scroll.addView(appGrid, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView footer = label("My Desktop  •  Version 1.0", 11, 0xff68768a, false);
+        TextView footer = label("My Desktop  •  Apps", 11, 0xff68768a, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
-        fp.topMargin = 12;
+        fp.topMargin = 8;
         root.addView(footer, fp);
         setContentView(root);
 
@@ -127,72 +123,69 @@ public class MainActivity extends Activity {
         renderApps("");
     }
 
-
-    // Ask Android/MIUI to open the selected app as a freeform desktop window.
-    // If the device does not support freeform, Android may fall back to its normal app view.
+    // Android/MIUI may open eligible apps in a floating window when supported by the device.
     private void openAppInDesktopWindow(ResolveInfo info) {
         Intent launch = getPackageManager().getLaunchIntentForPackage(info.activityInfo.packageName);
         if (launch == null) return;
         try {
             android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
             getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-            int width = dm.widthPixels;
-            int height = dm.heightPixels;
-            int left = Math.max(0, (int)(width * 0.08f));
-            int top = Math.max(0, (int)(height * 0.06f));
-            int right = Math.min(width, (int)(width * 0.88f));
-            int bottom = Math.min(height, (int)(height * 0.90f));
-            Rect bounds = new Rect(left, top, right, bottom);
+            Rect bounds = new Rect((int)(dm.widthPixels * .08f), (int)(dm.heightPixels * .06f),
+                    (int)(dm.widthPixels * .88f), (int)(dm.heightPixels * .90f));
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
             ActivityOptions options = ActivityOptions.makeBasic();
             options.setLaunchBounds(bounds);
             startActivity(launch, options.toBundle());
         } catch (Exception unsupported) {
-            try {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(launch);
-            } catch (Exception ignored) { }
+            try { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch); }
+            catch (Exception ignored) { }
         }
     }
 
     private void renderApps(String filter) {
-        if (appList == null) return;
-        appList.removeAllViews();
+        if (appGrid == null) return;
+        appGrid.removeAllViews();
         String q = filter.toLowerCase(Locale.ROOT).trim();
         int count = 0;
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int sidePadding = (int)(44 * getResources().getDisplayMetrics().density);
+        int cellWidth = Math.max((int)(88 * getResources().getDisplayMetrics().density),
+                (screenWidth - sidePadding) / 4);
         for (final ResolveInfo info : apps) {
             final String name = info.loadLabel(getPackageManager()).toString();
             if (!name.toLowerCase(Locale.ROOT).contains(q)) continue;
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(14, 10, 14, 10);
-            row.setBackground(shape(panel, 16));
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, 68);
-            rp.bottomMargin = 9;
-            appList.addView(row, rp);
 
-            TextView icon = new TextView(this);
-            icon.setGravity(Gravity.CENTER);
-            icon.setText("▣");
-            icon.setTextSize(22);
-            icon.setTextColor(accent);
-            row.addView(icon, new LinearLayout.LayoutParams(42, 42));
-            try { icon.setCompoundDrawables(null, null, null, null); icon.setBackground(shape(0xff303d52, 12)); }
-            catch (Exception ignored) {}
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(6, 10, 6, 8);
+            tile.setBackground(shape(0xff19202c, 16));
 
-            TextView appName = label(name, 15, Color.WHITE, true);
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
-            np.leftMargin = 14;
-            row.addView(appName, np);
-            TextView arrow = label("›", 26, 0xff8ea0b8, false);
-            row.addView(arrow);
-            row.setOnClickListener(v -> openAppInDesktopWindow(info));
+            ImageView appIcon = new ImageView(this);
+            appIcon.setImageDrawable(info.loadIcon(getPackageManager()));
+            appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(52, 52);
+            ip.bottomMargin = 8;
+            tile.addView(appIcon, ip);
+
+            TextView appName = label(name, 12, Color.WHITE, true);
+            appName.setGravity(Gravity.CENTER);
+            appName.setMaxLines(2);
+            appName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tile.addView(appName, new LinearLayout.LayoutParams(-1, -2));
+
+            GridLayout.LayoutParams gp = new GridLayout.LayoutParams();
+            gp.width = cellWidth;
+            gp.height = (int)(104 * getResources().getDisplayMetrics().density);
+            gp.setMargins(4, 4, 4, 4);
+            appGrid.addView(tile, gp);
+            tile.setOnClickListener(v -> openAppInDesktopWindow(info));
             count++;
         }
         if (count == 0) {
             TextView empty = label("No matching apps found.", 14, 0xff9aa8bc, false);
-            empty.setPadding(8, 20, 8, 20);
-            appList.addView(empty);
+            empty.setPadding(12, 20, 12, 20);
+            appGrid.addView(empty);
         }
     }
 }
