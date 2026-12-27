@@ -3,6 +3,9 @@ package com.legendmr326.mydesktop;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.graphics.Rect;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -36,6 +39,8 @@ public class MainActivity extends Activity {
     private LinearLayout startPanel;
     private EditText search;
     private FrameLayout windowLayer;
+    private ImageView wallpaperView;
+    private static final int PICK_WALLPAPER = 7301;
     private FrameLayout activeWindow;
     private TextView minimizedButton;
     private boolean windowMaximized = false;
@@ -47,6 +52,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xff101827);
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildDesktop();
+        applySavedWallpaper();
         loadApps();
     }
 
@@ -80,7 +86,7 @@ public class MainActivity extends Activity {
     private void buildDesktop() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(wallpaper());
+        root.setBackgroundColor(Color.TRANSPARENT);
 
         LinearLayout desktopArea = new LinearLayout(this);
         desktopArea.setOrientation(LinearLayout.VERTICAL);
@@ -92,7 +98,11 @@ public class MainActivity extends Activity {
         TextView brand = text("MY DESKTOP", 12, 0xffa9d8ff, true);
         brand.setLetterSpacing(.15f);
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView hint = text("Your space", 12, 0xffc3d1e4, false);
+        TextView hint = text("▧  Change Wallpaper", 12, white, true);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(dp(12), dp(8), dp(12), dp(8));
+        hint.setBackground(rounded(0x99263d5b, dp(14)));
+        hint.setOnClickListener(v -> chooseWallpaper());
         top.addView(hint);
         desktopArea.addView(top);
 
@@ -154,10 +164,47 @@ public class MainActivity extends Activity {
         // Start menu is shown as a floating panel above the desktop taskbar.
         root.addView(startPanel, new LinearLayout.LayoutParams(-1, -2));
         FrameLayout host = new FrameLayout(this);
+        wallpaperView = new ImageView(this);
+        wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        wallpaperView.setBackground(wallpaper());
+        host.addView(wallpaperView, new FrameLayout.LayoutParams(-1, -1));
         host.addView(root, new FrameLayout.LayoutParams(-1, -1));
         windowLayer = new FrameLayout(this);
         host.addView(windowLayer, new FrameLayout.LayoutParams(-1, -1));
         setContentView(host);
+    }
+
+
+    private void chooseWallpaper() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("image/*");
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(pick, PICK_WALLPAPER); }
+        catch (Exception e) { 
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.setType("image/*");
+            startActivityForResult(Intent.createChooser(fallback, "Choose wallpaper"), PICK_WALLPAPER);
+        }
+    }
+
+    private void applySavedWallpaper() {
+        String saved = getSharedPreferences("my_desktop_settings", MODE_PRIVATE).getString("wallpaper_uri", null);
+        if (saved == null || wallpaperView == null) return;
+        try { wallpaperView.setImageURI(Uri.parse(saved)); }
+        catch (Exception ignored) { }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_WALLPAPER || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri selected = data.getData();
+        try {
+            final int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            getContentResolver().takePersistableUriPermission(selected, flags);
+        } catch (Exception ignored) { }
+        getSharedPreferences("my_desktop_settings", MODE_PRIVATE).edit().putString("wallpaper_uri", selected.toString()).apply();
+        if (wallpaperView != null) wallpaperView.setImageURI(selected);
     }
 
     private void toggleStartPanel() {
