@@ -1,6 +1,8 @@
 package com.legendmr326.mydesktop;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -125,6 +127,34 @@ public class MainActivity extends Activity {
         renderApps("");
     }
 
+
+    // Ask Android/MIUI to open the selected app as a freeform desktop window.
+    // If the device does not support freeform, Android may fall back to its normal app view.
+    private void openAppInDesktopWindow(ResolveInfo info) {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(info.activityInfo.packageName);
+        if (launch == null) return;
+        try {
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            int width = dm.widthPixels;
+            int height = dm.heightPixels;
+            int left = Math.max(0, (int)(width * 0.08f));
+            int top = Math.max(0, (int)(height * 0.06f));
+            int right = Math.min(width, (int)(width * 0.88f));
+            int bottom = Math.min(height, (int)(height * 0.90f));
+            Rect bounds = new Rect(left, top, right, bottom);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            ActivityOptions options = ActivityOptions.makeBasic();
+            options.setLaunchBounds(bounds);
+            startActivity(launch, options.toBundle());
+        } catch (Exception unsupported) {
+            try {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+            } catch (Exception ignored) { }
+        }
+    }
+
     private void renderApps(String filter) {
         if (appList == null) return;
         appList.removeAllViews();
@@ -156,10 +186,7 @@ public class MainActivity extends Activity {
             row.addView(appName, np);
             TextView arrow = label("›", 26, 0xff8ea0b8, false);
             row.addView(arrow);
-            row.setOnClickListener(v -> {
-                Intent launch = getPackageManager().getLaunchIntentForPackage(info.activityInfo.packageName);
-                if (launch != null) startActivity(launch);
-            });
+            row.setOnClickListener(v -> openAppInDesktopWindow(info));
             count++;
         }
         if (count == 0) {
