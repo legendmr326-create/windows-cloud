@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
 
     private GradientDrawable wallpaper() {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff101b35, 0xff172b4c, 0xff102d42, 0xff101827});
+                new int[]{0xff020914, 0xff061b34, 0xff09294c, 0xff03101f});
         d.setGradientType(GradientDrawable.LINEAR_GRADIENT);
         return d;
     }
@@ -84,96 +84,100 @@ public class MainActivity extends Activity {
     }
 
     private void buildDesktop() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.TRANSPARENT);
-
-        LinearLayout desktopArea = new LinearLayout(this);
-        desktopArea.setOrientation(LinearLayout.VERTICAL);
-        desktopArea.setPadding(dp(18), dp(14), dp(18), dp(8));
-        root.addView(desktopArea, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = text("MY DESKTOP", 12, 0xffa9d8ff, true);
-        brand.setLetterSpacing(.15f);
-        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView hint = text("▧  Change Wallpaper", 12, white, true);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(dp(12), dp(8), dp(12), dp(8));
-        hint.setBackground(rounded(0x99263d5b, dp(14)));
-        hint.setOnClickListener(v -> chooseWallpaper());
-        top.addView(hint);
-        desktopArea.addView(top);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        desktopGrid = new GridLayout(this);
-        desktopGrid.setColumnCount(5);
-        desktopGrid.setUseDefaultMargins(false);
-        desktopGrid.setPadding(0, dp(16), 0, dp(8));
-        scroll.addView(desktopGrid, new ScrollView.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(-1, 0, 1);
-        gridParams.topMargin = dp(6);
-        desktopArea.addView(scroll, gridParams);
-
-        LinearLayout taskbar = new LinearLayout(this);
-        taskbar.setGravity(Gravity.CENTER_VERTICAL);
-        taskbar.setPadding(dp(12), dp(7), dp(12), dp(7));
-        taskbar.setBackground(rounded(0xee18263a, dp(17)));
-
-        TextView start = text("⊞", 27, white, true);
-        start.setGravity(Gravity.CENTER);
-        start.setBackground(rounded(0xff263c59, dp(12)));
-        taskbar.addView(start, new LinearLayout.LayoutParams(dp(48), dp(42)));
-        start.setOnClickListener(v -> toggleStartPanel());
-
-        TextView searchButton = text("⌕  Search", 13, 0xffd5e1f1, false);
-        searchButton.setGravity(Gravity.CENTER_VERTICAL);
-        searchButton.setPadding(dp(13), 0, dp(10), 0);
-        searchButton.setBackground(rounded(0xff24344b, dp(12)));
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(0, dp(42), 1);
-        searchParams.setMargins(dp(9), 0, dp(9), 0);
-        taskbar.addView(searchButton, searchParams);
-        searchButton.setOnClickListener(v -> toggleStartPanel());
-
-        TextView clock = text(new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date()), 12, white, true);
-        clock.setGravity(Gravity.CENTER);
-        taskbar.addView(clock, new LinearLayout.LayoutParams(dp(66), -2));
-        root.addView(taskbar, new LinearLayout.LayoutParams(-1, -2));
-
-        startPanel = new LinearLayout(this);
-        startPanel.setOrientation(LinearLayout.VERTICAL);
-        startPanel.setPadding(dp(16), dp(14), dp(16), dp(14));
-        startPanel.setBackground(rounded(0xf0223046, dp(20)));
-        startPanel.setVisibility(View.GONE);
-        search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextColor(white);
-        search.setHintTextColor(0xffaabbd0);
-        search.setHint("Search installed apps");
-        search.setTextSize(14);
-        search.setPadding(dp(12), 0, dp(12), 0);
-        search.setBackground(rounded(0xff17263b, dp(12)));
-        startPanel.addView(search, new LinearLayout.LayoutParams(-1, dp(44)));
-        search.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
-            public void onTextChanged(CharSequence s, int st, int before, int count) { renderApps(s.toString()); }
-            public void afterTextChanged(android.text.Editable e) {}
-        });
-        // Start menu is shown as a floating panel above the desktop taskbar.
-        root.addView(startPanel, new LinearLayout.LayoutParams(-1, -2));
         FrameLayout host = new FrameLayout(this);
         wallpaperView = new ImageView(this);
         wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         wallpaperView.setBackground(wallpaper());
         host.addView(wallpaperView, new FrameLayout.LayoutParams(-1, -1));
-        host.addView(root, new FrameLayout.LayoutParams(-1, -1));
+
+        // Desktop workspace: clean geometric blue surface and compact system widgets.
+        LinearLayout workspace = new LinearLayout(this);
+        workspace.setOrientation(LinearLayout.VERTICAL);
+        workspace.setPadding(dp(16), dp(12), dp(16), dp(58));
+        FrameLayout.LayoutParams workLp = new FrameLayout.LayoutParams(-1, -1);
+        host.addView(workspace, workLp);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = text("My Desktop", 15, 0xffe8f4ff, true);
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(38), 1));
+        TextView change = text("Wallpaper  ⋮", 11, 0xffeaf5ff, true);
+        change.setGravity(Gravity.CENTER);
+        change.setPadding(dp(12), dp(8), dp(12), dp(8));
+        change.setBackground(rounded(0x553b5877, dp(18)));
+        change.setOnClickListener(v -> chooseWallpaper());
+        header.addView(change);
+        workspace.addView(header);
+
+        FrameLayout weather = new FrameLayout(this);
+        weather.setBackground(rounded(0x9933425b, dp(15)));
+        TextView weatherText = text("☀   Clear skies\\n      23°", 13, white, true);
+        weatherText.setPadding(dp(14), dp(10), dp(14), dp(10));
+        weather.addView(weatherText);
+        FrameLayout.LayoutParams weatherLp = new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.TOP);
+        weatherLp.topMargin = dp(52);
+        weatherLp.rightMargin = dp(2);
+        host.addView(weather, weatherLp);
+
+        desktopGrid = new GridLayout(this);
+        desktopGrid.setColumnCount(5);
+        desktopGrid.setUseDefaultMargins(false);
+        desktopGrid.setPadding(dp(8), dp(8), dp(8), dp(8));
+        ScrollView appScroll = new ScrollView(this);
+        appScroll.setFillViewport(false);
+        appScroll.setBackground(rounded(0xc9273c55, dp(18)));
+        appScroll.addView(desktopGrid, new ScrollView.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams drawerLp = new FrameLayout.LayoutParams(
+                Math.min(getResources().getDisplayMetrics().widthPixels - dp(30), dp(390)),
+                Math.min(getResources().getDisplayMetrics().heightPixels - dp(105), dp(330)),
+                Gravity.LEFT | Gravity.BOTTOM);
+        drawerLp.leftMargin = dp(8);
+        drawerLp.bottomMargin = dp(58);
+        host.addView(appScroll, drawerLp);
+
+        LinearLayout taskbar = new LinearLayout(this);
+        taskbar.setGravity(Gravity.CENTER_VERTICAL);
+        taskbar.setPadding(dp(8), dp(5), dp(10), dp(5));
+        taskbar.setBackground(rounded(0xe51a2a3e, dp(14)));
+        TextView start = text("◉", 22, 0xffd9efff, true);
+        start.setGravity(Gravity.CENTER);
+        taskbar.addView(start, new LinearLayout.LayoutParams(dp(40), dp(38)));
+        start.setOnClickListener(v -> {
+            appScroll.setVisibility(appScroll.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+        });
+        TextView google = text("G", 17, 0xffdceeff, true);
+        google.setGravity(Gravity.CENTER);
+        taskbar.addView(google, new LinearLayout.LayoutParams(dp(34), dp(38)));
+        TextView quick = text("▣   ◉   ▶   ▣", 15, 0xffdceeff, true);
+        quick.setGravity(Gravity.CENTER);
+        taskbar.addView(quick, new LinearLayout.LayoutParams(0, dp(38), 1));
+        TextView tray = text("▲  ◉  ▴  Wi-Fi   "+new SimpleDateFormat("h:mm", Locale.getDefault()).format(new Date()), 10, white, true);
+        tray.setGravity(Gravity.CENTER);
+        taskbar.addView(tray, new LinearLayout.LayoutParams(-2, dp(38)));
+        FrameLayout.LayoutParams taskLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        taskLp.setMargins(dp(5), 0, dp(5), dp(4));
+        host.addView(taskbar, taskLp);
+
+        startPanel = new LinearLayout(this);
+        startPanel.setVisibility(View.GONE);
+        search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextColor(white);
+        search.setHintTextColor(0xffaabbd0);
+        search.setHint("Search apps");
+        search.setBackground(rounded(0xff17263b, dp(12)));
+        startPanel.addView(search, new LinearLayout.LayoutParams(-1, dp(42)));
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            public void onTextChanged(CharSequence s, int st, int before, int count) { renderApps(s.toString()); }
+            public void afterTextChanged(android.text.Editable e) {}
+        });
+        host.addView(startPanel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
         windowLayer = new FrameLayout(this);
         host.addView(windowLayer, new FrameLayout.LayoutParams(-1, -1));
         setContentView(host);
     }
-
 
     private void chooseWallpaper() {
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
