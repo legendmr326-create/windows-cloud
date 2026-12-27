@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.view.MotionEvent;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -33,6 +35,10 @@ public class MainActivity extends Activity {
     private GridLayout desktopGrid;
     private LinearLayout startPanel;
     private EditText search;
+    private FrameLayout windowLayer;
+    private FrameLayout activeWindow;
+    private TextView minimizedButton;
+    private boolean windowMaximized = false;
     private final List<ResolveInfo> apps = new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
@@ -147,7 +153,11 @@ public class MainActivity extends Activity {
         });
         // Start menu is shown as a floating panel above the desktop taskbar.
         root.addView(startPanel, new LinearLayout.LayoutParams(-1, -2));
-        setContentView(root);
+        FrameLayout host = new FrameLayout(this);
+        host.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        windowLayer = new FrameLayout(this);
+        host.addView(windowLayer, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(host);
     }
 
     private void toggleStartPanel() {
@@ -169,6 +179,132 @@ public class MainActivity extends Activity {
             }
         });
         renderApps("");
+    }
+
+
+    private TextView windowControl(String label) {
+        TextView control = text(label, 18, white, true);
+        control.setGravity(Gravity.CENTER);
+        control.setBackground(rounded(0xff344c69, dp(9)));
+        return control;
+    }
+
+    private void showAppWindow(ResolveInfo info) {
+        if (windowLayer == null) return;
+        if (activeWindow != null) windowLayer.removeView(activeWindow);
+        if (minimizedButton != null) windowLayer.removeView(minimizedButton);
+        windowMaximized = false;
+        final String appName = info.loadLabel(getPackageManager()).toString();
+
+        activeWindow = new FrameLayout(this);
+        activeWindow.setBackground(rounded(0xff1b2a40, dp(16)));
+        activeWindow.setElevation(dp(18));
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(1), dp(1), dp(1), dp(1));
+        activeWindow.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout titleBar = new LinearLayout(this);
+        titleBar.setGravity(Gravity.CENTER_VERTICAL);
+        titleBar.setPadding(dp(10), 0, dp(5), 0);
+        titleBar.setBackground(rounded(0xff263d5b, dp(14)));
+        ImageView appIcon = new ImageView(this);
+        appIcon.setImageDrawable(info.loadIcon(getPackageManager()));
+        titleBar.addView(appIcon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView title = text(appName, 13, white, true);
+        title.setPadding(dp(8), 0, 0, 0);
+        titleBar.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
+        TextView minimize = windowControl("—");
+        TextView maximize = windowControl("□");
+        TextView close = windowControl("×");
+        titleBar.addView(minimize, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        titleBar.addView(maximize, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        close.setBackground(rounded(0xffb83d50, dp(9)));
+        titleBar.addView(close, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        panel.addView(titleBar, new LinearLayout.LayoutParams(-1, dp(46)));
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setGravity(Gravity.CENTER);
+        body.setPadding(dp(18), dp(16), dp(18), dp(16));
+        TextView note = text(appName + " is ready to open", 16, white, true);
+        note.setGravity(Gravity.CENTER);
+        body.addView(note, new LinearLayout.LayoutParams(-1, -2));
+        TextView detail = text("Android does not allow every installed app to run inside My Desktop. Use the button below to open it normally.", 12, 0xffc2d0e2, false);
+        detail.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
+        detailParams.topMargin = dp(12);
+        body.addView(detail, detailParams);
+        TextView launch = text("Open " + appName, 14, white, true);
+        launch.setGravity(Gravity.CENTER);
+        launch.setBackground(rounded(0xff2878bd, dp(12)));
+        LinearLayout.LayoutParams launchParams = new LinearLayout.LayoutParams(-1, dp(44));
+        launchParams.topMargin = dp(18);
+        body.addView(launch, launchParams);
+        panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(420)),
+                Math.min(getResources().getDisplayMetrics().heightPixels - dp(90), dp(310)), Gravity.CENTER);
+        windowLayer.addView(activeWindow, params);
+
+        final float[] down = new float[2];
+        final int[] start = new int[2];
+        titleBar.setOnTouchListener((v, event) -> {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) activeWindow.getLayoutParams();
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                down[0] = event.getRawX(); down[1] = event.getRawY();
+                int[] loc = new int[2]; activeWindow.getLocationOnScreen(loc);
+                start[0] = loc[0]; start[1] = loc[1];
+                lp.gravity = Gravity.TOP | Gravity.LEFT;
+                lp.leftMargin = start[0]; lp.topMargin = start[1];
+                activeWindow.setLayoutParams(lp);
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_MOVE && !windowMaximized) {
+                lp.leftMargin = start[0] + (int)(event.getRawX() - down[0]);
+                lp.topMargin = start[1] + (int)(event.getRawY() - down[1]);
+                activeWindow.setLayoutParams(lp);
+                return true;
+            }
+            return event.getAction() == MotionEvent.ACTION_UP;
+        });
+
+        close.setOnClickListener(v -> {
+            windowLayer.removeView(activeWindow);
+            activeWindow = null;
+            if (minimizedButton != null) { windowLayer.removeView(minimizedButton); minimizedButton = null; }
+        });
+        minimize.setOnClickListener(v -> {
+            activeWindow.setVisibility(View.GONE);
+            if (minimizedButton == null) {
+                minimizedButton = text(appName + "  ▢", 12, white, true);
+                minimizedButton.setGravity(Gravity.CENTER);
+                minimizedButton.setPadding(dp(14), dp(8), dp(14), dp(8));
+                minimizedButton.setBackground(rounded(0xff2878bd, dp(12)));
+                FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                mp.bottomMargin = dp(8);
+                windowLayer.addView(minimizedButton, mp);
+                minimizedButton.setOnClickListener(x -> {
+                    if (activeWindow != null) activeWindow.setVisibility(View.VISIBLE);
+                    windowLayer.removeView(minimizedButton); minimizedButton = null;
+                });
+            }
+        });
+        maximize.setOnClickListener(v -> {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) activeWindow.getLayoutParams();
+            if (!windowMaximized) {
+                lp.width = -1; lp.height = -1; lp.leftMargin = 0; lp.topMargin = 0;
+                lp.gravity = Gravity.TOP | Gravity.LEFT;
+            } else {
+                lp.width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(420));
+                lp.height = Math.min(getResources().getDisplayMetrics().heightPixels - dp(90), dp(310));
+                lp.gravity = Gravity.CENTER; lp.leftMargin = 0; lp.topMargin = 0;
+            }
+            windowMaximized = !windowMaximized;
+            activeWindow.setLayoutParams(lp);
+        });
+        launch.setOnClickListener(v -> openApp(info));
     }
 
     private void openApp(ResolveInfo info) {
@@ -224,7 +360,7 @@ public class MainActivity extends Activity {
             gp.height = dp(92);
             gp.setMargins(dp(1), dp(2), dp(1), dp(2));
             desktopGrid.addView(item, gp);
-            item.setOnClickListener(v -> openApp(info));
+            item.setOnClickListener(v -> showAppWindow(info));
             count++;
         }
         if (count == 0) {
